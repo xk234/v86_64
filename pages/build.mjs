@@ -37,6 +37,7 @@ const FILES = [
     "vm-transport-register.js",
     "vm-transport-sw.js",
     "bareworker.js",
+    "vm-chunk-sw.js",
     "bios/seabios.bin",
     "bios/vgabios.bin",
     "icons/favicon.svg",
@@ -68,12 +69,16 @@ else console.warn(`pages/${site.image} is missing: no preview image`);
 // serve files starting with an underscore as they are
 fs.writeFileSync(path.join(out, ".nojekyll"), "");
 
-// Optional small files: downloaded once into pages/.cache and verified on every build.
+// Download and verify source images at build time, then split them into static Pages-safe chunks.
+// No image host is needed at runtime. Each deployed chunk stays below Pages' 25 MiB file limit.
 const cache = path.join(here, ".cache");
 const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const CHUNK_SIZE = 20 * 1024 * 1024;
+const chunk_manifest = { version: 1, files: {} };
 const bundled_profiles = [];
 for(const item of site.bundle || [])
 {
+    if(path.basename(item.file) !== item.file) throw new Error(`Invalid bundled image filename: ${item.file}`);
     const cached = path.join(cache, item.file);
     if(!fs.existsSync(cached) || sha256(cached) !== item.sha256)
     {
@@ -89,18 +94,35 @@ for(const item of site.bundle || [])
             throw new Error(`${item.file}: checksum mismatch (expected ${item.sha256}, got ${actual})`);
         }
     }
-    if(fs.statSync(cached).size >= 25 * 1024 * 1024) throw new Error(`${item.file}: exceeds Cloudflare Pages' 25 MiB per-file limit; host it on the image server instead`);
-    fs.mkdirSync(path.join(out, "images"), { recursive: true });
-    fs.copyFileSync(cached, path.join(out, "images", item.file));
+
+    const data = fs.readFileSync(cached);
+    const chunk_dir = path.join(out, "_chunks", item.file);
+    fs.mkdirSync(chunk_dir, { recursive: true });
+    const chunks = [];
+    for(let offset = 0, part = 0; offset < data.length; offset += CHUNK_SIZE, part++)
+    {
+        const name = String(part).padStart(5, "0") + ".bin";
+        const relative = `_chunks/${item.file}/${name}`;
+        const bytes = data.subarray(offset, Math.min(offset + CHUNK_SIZE, data.length));
+        if(bytes.length >= 25 * 1024 * 1024) throw new Error(`${relative}: exceeds Cloudflare Pages' per-file limit`);
+        fs.writeFileSync(path.join(chunk_dir, name), bytes);
+        chunks.push(relative);
+    }
+    chunk_manifest.files[`images/${item.file}`] = {
+        size: data.length,
+        chunkSize: CHUNK_SIZE,
+        chunks,
+        contentType: item.content_type || "application/octet-stream",
+        etag: `"${item.sha256}"`,
+    };
+
     fs.mkdirSync(path.join(out, "profiles"), { recursive: true });
     fs.copyFileSync(path.join(root, "profiles", item.profile), path.join(out, "profiles", item.profile));
     bundled_profiles.push(item.profile);
 }
-if(bundled_profiles.length)
-{
-    const index = { schema: "v86-machine-catalogue/1", image_base: "../images/", profiles: bundled_profiles };
-    fs.writeFileSync(path.join(out, "profiles", "index.json"), JSON.stringify(index, null, 4) + "\n");
-}
+fs.mkdirSync(path.join(out, "_chunks"), { recursive: true });
+fs.writeFileSync(path.join(out, "_chunks", "manifest.json"), JSON.stringify(chunk_manifest, null, 2) + "\n");
+
 const escape = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 // Open Graph / Twitter card tags for a page published at url
@@ -149,11 +171,27 @@ for(const { page, to } of site.moved || [])
     console.log(`moved: ${page} -> ${to}`);
 }
 
-// The image server catalogue is the source of machine profiles and large disk images.
-const catalogues = [catalogue, ...(bundled_profiles.length ? ["profiles/index.json"] : [])].filter(Boolean);
+// Prefer the local catalogue. An external catalogue is included only when explicitly configured.
+const catalogues = [...(catalogue ? [catalogue] : []), ...(bundled_profiles.length ? ["profiles/index.json"] : [])];
 
 const head = [
     `<meta name="v86-catalogue" content="${escape(catalogues.join(" "))}">`,
+    `<script>
+window["__v86ChunkReady"] = (async () => {
+    if(!("serviceWorker" in navigator)) return false;
+    try {
+        await navigator.serviceWorker.register("./vm-chunk-sw.js", { scope: "./" });
+        await navigator.serviceWorker.ready;
+        if(!navigator.serviceWorker.controller) {
+            await new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+        }
+        return true;
+    } catch(error) {
+        console.error("[v86 chunks] Service worker registration failed:", error);
+        return false;
+    }
+})();
+</script>`,
     card_tags({ url: site_url, title: site.title, description: site.description,
                 image: has_image && site.image, image_alt: site.image_alt }),
     `<meta name="theme-color" content="#04070a">`,
