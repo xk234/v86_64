@@ -1,11 +1,7 @@
 #!/usr/bin/env node
-// Assembles a static GitHub Pages site in _site/ from a release build (make all), pointing the
-// machine manager at the image server named in pages/site.json and adding link previews.
-// Nothing else in the repository depends on this directory.
-//
-// Optional files listed under "bundle" are downloaded, verified and published with the site.
-// Keep each file below Cloudflare Pages' 25 MiB per-file limit; large disk images belong on the
-// separate range-capable image server.
+// Assembles a static Cloudflare Pages site in _site/ from a release build (make all).
+// Configured machine images are downloaded and verified at build time, then split into static
+// chunks so the browser can serve normal byte-range requests without Functions or an image server.
 //
 //   make all build/v86-fallback.wasm && node pages/build.mjs [--out _site] [--catalogue <url>]
 
@@ -34,9 +30,6 @@ const FILES = [
     "build/v86-mem64.wasm",
     "build/v86-fallback.wasm",
     "build/xterm.js",
-    "vm-transport-register.js",
-    "vm-transport-sw.js",
-    "bareworker.js",
     "vm-chunk-sw.js",
     "bios/seabios.bin",
     "bios/vgabios.bin",
