@@ -47,7 +47,7 @@ async function getChunk(relative)
 function parseRange(value, size)
 {
     if(!value) return null;
-    const match = /^bytes=(\\d*)-(\\d*)$/.exec(value.trim());
+    const match = /^bytes=(\d*)-(\d*)$/.exec(value.trim());
     if(!match) return { invalid: true };
     let start, end;
     if(match[1] === "")
