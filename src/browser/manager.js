@@ -1183,7 +1183,7 @@ export function init_manager(options)
     set_status("loading machine catalogue...");
     render_details();
 
-    return load_catalogue(query_args.get("cdn")).then(result =>
+    return Promise.resolve(window.__v86TransportReady).then(() => load_catalogue(query_args.get("cdn"))).then(result =>
     {
         catalogue = result.profiles;
         image_base = result.image_base;
