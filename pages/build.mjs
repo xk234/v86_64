@@ -176,9 +176,17 @@ window["__v86ChunkReady"] = (async () => {
         await navigator.serviceWorker.register("./vm-chunk-sw.js", { scope: "./" });
         await navigator.serviceWorker.ready;
         if(!navigator.serviceWorker.controller) {
-            await new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+            await new Promise(resolve => {
+                const changed = () => {
+                    navigator.serviceWorker.removeEventListener("controllerchange", changed);
+                    resolve();
+                };
+                navigator.serviceWorker.addEventListener("controllerchange", changed);
+                // Close the race where the worker takes control just before the listener is added.
+                if(navigator.serviceWorker.controller) changed();
+            });
         }
-        return true;
+        return Boolean(navigator.serviceWorker.controller);
     } catch(error) {
         console.error("[v86 chunks] Service worker registration failed:", error);
         return false;
