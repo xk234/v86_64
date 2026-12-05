@@ -417,6 +417,10 @@ async function load_one_catalogue(manifest_url, image_base_override)
  */
 export async function load_catalogue(image_base_override)
 {
+    // Do not probe or boot chunked local images until this page is controlled by our SW.
+    const chunk_ready = typeof window !== "undefined" && window["__v86ChunkReady"];
+    if(chunk_ready) await chunk_ready;
+
     const failures = [];
     let result = null;
     for(const url of catalogue_urls())
