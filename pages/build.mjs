@@ -113,6 +113,17 @@ for(const item of site.bundle || [])
     fs.copyFileSync(path.join(root, "profiles", item.profile), path.join(out, "profiles", item.profile));
     bundled_profiles.push(item.profile);
 }
+
+// Generate the catalogue in the deployed output. The source profiles/index.json is intentionally
+// not copied: it may list profiles whose image files are not bundled on this static Pages site.
+const local_catalogue = {
+    schema: "v86-machine-catalogue/1",
+    image_base: "../images/",
+    profiles: bundled_profiles,
+};
+fs.mkdirSync(path.join(out, "profiles"), { recursive: true });
+fs.writeFileSync(path.join(out, "profiles", "index.json"), JSON.stringify(local_catalogue, null, 4) + "\n");
+
 fs.mkdirSync(path.join(out, "_chunks"), { recursive: true });
 fs.writeFileSync(path.join(out, "_chunks", "manifest.json"), JSON.stringify(chunk_manifest, null, 2) + "\n");
 
