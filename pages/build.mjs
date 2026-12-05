@@ -3,12 +3,9 @@
 // machine manager at the image server named in pages/site.json and adding link previews.
 // Nothing else in the repository depends on this directory.
 //
-// The images listed under "bundle" (small enough for Pages: < 100 MB per file) are downloaded,
-// verified and published with the site, as a fallback catalogue used while the image server is
-// unreachable.
-//
-// The pages listed under "moved" are published as redirects to where they live now (the Bitcoin
-// tools moved to https://github.com/portlandhodl/wasm-bitcoin-tools), so old links keep working.
+// Optional files listed under "bundle" are downloaded, verified and published with the site.
+// Keep each file below Cloudflare Pages' 25 MiB per-file limit; large disk images belong on the
+// separate range-capable image server.
 //
 //   make all build/v86-fallback.wasm && node pages/build.mjs [--out _site] [--catalogue <url>]
 
@@ -68,7 +65,7 @@ else console.warn(`pages/${site.image} is missing: no preview image`);
 // serve files starting with an underscore as they are
 fs.writeFileSync(path.join(out, ".nojekyll"), "");
 
-// bundled images: downloaded once into pages/.cache, verified on every build
+// Optional small files: downloaded once into pages/.cache and verified on every build.
 const cache = path.join(here, ".cache");
 const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const bundled_profiles = [];
@@ -89,7 +86,7 @@ for(const item of site.bundle || [])
             throw new Error(`${item.file}: checksum mismatch (expected ${item.sha256}, got ${actual})`);
         }
     }
-    if(fs.statSync(cached).size >= 100 * 1024 * 1024) throw new Error(`${item.file}: too large for GitHub Pages`);
+    if(fs.statSync(cached).size >= 25 * 1024 * 1024) throw new Error(`${item.file}: exceeds Cloudflare Pages' 25 MiB per-file limit; host it on the image server instead`);
     fs.mkdirSync(path.join(out, "images"), { recursive: true });
     fs.copyFileSync(cached, path.join(out, "images", item.file));
     fs.mkdirSync(path.join(out, "profiles"), { recursive: true });
@@ -149,7 +146,7 @@ for(const { page, to } of site.moved || [])
     console.log(`moved: ${page} -> ${to}`);
 }
 
-// the image server first, the bundled machines while it's unreachable
+// The image server catalogue is the source of machine profiles and large disk images.
 const catalogues = [catalogue, ...(bundled_profiles.length ? ["profiles/index.json"] : [])].filter(Boolean);
 
 const head = [
