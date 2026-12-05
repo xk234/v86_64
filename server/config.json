@@ -3,7 +3,8 @@
     "allowed_origins": [
         "https://portlandhodl.github.io",
         "http://localhost:8000",
-        "http://127.0.0.1:8000"
+        "http://127.0.0.1:8000",
+        "https://vm-xk.pages.dev"
     ],
     "distros": [
         {
@@ -21,7 +22,10 @@
                 "file": "debian-live-testing-amd64-xfce.iso",
                 "sha256_url": "https://cdimage.debian.org/cdimage/weekly-live-builds/amd64/iso-hybrid/SHA256SUMS"
             },
-            "extract": ["live/vmlinuz", "live/initrd.img"]
+            "extract": [
+                "live/vmlinuz",
+                "live/initrd.img"
+            ]
         },
         {
             "profile": "ubuntu-desktop.json",
@@ -30,7 +34,10 @@
                 "file": "ubuntu-26.04.1-desktop-amd64.iso",
                 "sha256": "601e30fbf5d97759367c632e2c33630665039b7e2158fd068403da3ccf1bda1f"
             },
-            "extract": ["casper/vmlinuz", "casper/initrd"]
+            "extract": [
+                "casper/vmlinuz",
+                "casper/initrd"
+            ]
         }
     ]
 }
